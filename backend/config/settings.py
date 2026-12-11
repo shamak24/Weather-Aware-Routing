@@ -98,8 +98,18 @@ REST_FRAMEWORK = {
 
 # --- Third-party providers ---------------------------------------------------
 TOMTOM_API_KEY = os.getenv("TOMTOM_API_KEY", "")
-OPEN_METEO_BASE_URL = os.getenv("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
+# Free tier is limited per IP (shared on many networks/hosts); an API key switches to
+# Open-Meteo's customer endpoint with its own quota.
+OPEN_METEO_API_KEY = os.getenv("OPEN_METEO_API_KEY", "")
+OPEN_METEO_BASE_URL = os.getenv(
+    "OPEN_METEO_BASE_URL",
+    "https://customer-api.open-meteo.com/v1/forecast"
+    if OPEN_METEO_API_KEY
+    else "https://api.open-meteo.com/v1/forecast",
+)
 TRUCK_TARE_LBS = int(os.getenv("TRUCK_TARE_LBS", "35000"))
+# Synthetic routes/weather for offline development. Never enable in production.
+DEMO_PROVIDERS = os.getenv("DEMO_PROVIDERS", "false").lower() == "true"
 PROVIDER_TIMEOUT_S = float(os.getenv("PROVIDER_TIMEOUT_S", "15"))
 
 LOGGING = {

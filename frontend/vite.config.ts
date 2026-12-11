@@ -11,7 +11,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 1500,
     rollupOptions: {
       output: {
-        manualChunks: { map: ['maplibre-gl', 'react-map-gl/maplibre'] },
+        manualChunks: {
+          map: ['maplibre-gl', 'react-map-gl/maplibre'],
+          deck: ['@deck.gl/core', '@deck.gl/layers', '@deck.gl/mapbox'],
+        },
       },
     },
   },
