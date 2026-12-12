@@ -32,7 +32,7 @@ export interface Checkpoint {
   drivers: string[]
 }
 
-export interface Segment {
+interface Segment {
   from_mile: number
   to_mile: number
   level: RiskKey

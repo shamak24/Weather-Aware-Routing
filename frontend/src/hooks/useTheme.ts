@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 export type Appearance = 'light' | 'dark' | 'system'
 export type Accent = 'blue' | 'cyan' | 'graphite'
 
-export interface ThemeState {
+interface ThemeState {
   appearance: Appearance
   accent: Accent
 }

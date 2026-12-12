@@ -30,8 +30,6 @@ export const formatTime = (iso: string | Date) => timeFmt.format(new Date(iso))
 
 export const formatDayTime = (iso: string | Date) => dayTimeFmt.format(new Date(iso))
 
-export const formatLbs = (lbs: number) => `${Math.round(lbs).toLocaleString()} lb`
-
 export function toLocalInputValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
