@@ -107,3 +107,18 @@ export const PanelIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M9.5 4v16" />
   </svg>
 )
+
+export const CheckCircleIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m8.5 12.3 2.4 2.4 4.6-5" />
+  </svg>
+)
+
+export const ServerIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <rect x="4" y="4" width="16" height="7" rx="2" />
+    <rect x="4" y="13" width="16" height="7" rx="2" />
+    <path d="M8 7.5h.01M8 16.5h.01" />
+  </svg>
+)

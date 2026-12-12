@@ -51,7 +51,11 @@ const FEATURES = [
 ] as const
 
 export default function App() {
-  const health = useQuery({ queryKey: ['health'], queryFn: api.health, staleTime: Infinity })
+  const health = useQuery({
+    queryKey: ['health'],
+    queryFn: ({ signal }) => api.health(signal),
+    staleTime: Infinity,
+  })
   const { theme, setAppearance, setAccent } = useTheme()
   const desktop = useMediaQuery('(min-width: 768px)')
   const [panelOpen, setPanelOpen] = useState(true)
