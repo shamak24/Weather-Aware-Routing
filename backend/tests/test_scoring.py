@@ -7,9 +7,9 @@ from domain.types import RiskLevel as R
 def test_each_stretch_takes_the_worse_endpoint():
     summary = summarize_route([(0, R.LOW), (25, R.HIGH), (50, R.LOW), (75, R.LOW), (100, R.SEVERE)])
 
-    assert summary.miles(R.HIGH) == 50  # 0–25 and 25–50
-    assert summary.miles(R.LOW) == 25  # 50–75
-    assert summary.miles(R.SEVERE) == 25  # 75–100
+    assert summary.miles(R.HIGH) == 50
+    assert summary.miles(R.LOW) == 25
+    assert summary.miles(R.SEVERE) == 25
     assert summary.miles(R.MODERATE) == 0
     assert summary.distance_mi == 100
     assert summary.max_level is R.SEVERE
@@ -22,7 +22,6 @@ def test_miles_by_level_add_up_to_distance():
 
 
 def test_average_risk_is_distance_weighted():
-    # 0–75 High (score 2), 75–100 Low (score 0) -> 150 / 100
     summary = summarize_route([(0, R.HIGH), (75, R.HIGH), (100, R.LOW)])
 
     assert summary.avg_risk == pytest.approx((75 * 2 + 25 * 2) / 100)

@@ -18,6 +18,11 @@ export function formatDuration(seconds: number): string {
   return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`
 }
 
+export function formatDurationShort(seconds: number): string {
+  const minutes = Math.round(seconds / 60)
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`
+}
+
 export const formatMiles = (mi: number, digits = 0) =>
   `${mi.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: digits })} mi`
 
@@ -27,7 +32,6 @@ export const formatDayTime = (iso: string | Date) => dayTimeFmt.format(new Date(
 
 export const formatLbs = (lbs: number) => `${Math.round(lbs).toLocaleString()} lb`
 
-/** Value for an <input type="datetime-local"> in the browser's timezone. */
 export function toLocalInputValue(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return (
@@ -36,9 +40,8 @@ export function toLocalInputValue(date: Date): string {
   )
 }
 
-/** datetime-local value (browser timezone) → ISO 8601 with the local UTC offset. */
 export function localInputToIso(value: string): string {
-  const date = new Date(value) // parsed as local time
+  const date = new Date(value)
   const offset = -date.getTimezoneOffset()
   const sign = offset >= 0 ? '+' : '-'
   const abs = Math.abs(offset)
@@ -46,7 +49,6 @@ export function localInputToIso(value: string): string {
   return `${value}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
 }
 
-/** Next quarter hour from now, for a sensible default departure. */
 export function nextQuarterHour(from = new Date()): Date {
   const d = new Date(from)
   d.setSeconds(0, 0)

@@ -1,13 +1,3 @@
-"""Place weather checkpoints along a route and estimate the truck's arrival time at each.
-
-Checkpoints sit every ``interval_mi`` miles along the route polyline, plus the
-origin and the destination. Arrival times come from *time anchors*: known
-(polyline vertex index, seconds since departure) pairs, such as the start and
-end of each routing-API leg or traffic section. Between two anchors, time is
-spread in proportion to distance. With no extra anchors this reduces to
-``departure + duration * mile / total_miles``.
-"""
-
 from __future__ import annotations
 
 import bisect
@@ -19,7 +9,6 @@ from .geo import cumulative_miles, lerp_point
 from .types import LatLon
 
 ALLOWED_INTERVALS_MI = (10, 25, 50)
-# A final sample this close to the destination is merged into it.
 _MIN_TAIL_MI = 0.5
 
 
@@ -44,7 +33,6 @@ def _validate_polyline(polyline: Sequence[LatLon]) -> list[float]:
 def _anchor_miles(
     cum: list[float], duration_s: float, time_anchors: Sequence[tuple[int, float]] | None
 ) -> tuple[list[float], list[float]]:
-    """Return parallel, sorted (miles, elapsed seconds) lists covering the whole route."""
     last = len(cum) - 1
     anchors = {0: 0.0, last: float(duration_s)}
     for index, elapsed in time_anchors or ():
@@ -60,7 +48,6 @@ def _anchor_miles(
 
 
 def _interp(x: float, xs: list[float], ys: list[float]) -> float:
-    """Piecewise-linear interpolation of y at x; xs ascending, x within range."""
     i = bisect.bisect_right(xs, x) - 1
     i = max(0, min(i, len(xs) - 2))
     span = xs[i + 1] - xs[i]
@@ -71,8 +58,6 @@ def _interp(x: float, xs: list[float], ys: list[float]) -> float:
 
 
 def checkpoint_miles(total_mi: float, interval_mi: float) -> list[float]:
-    """0, interval, 2·interval, …, total (the last regular sample is dropped if it nearly
-    coincides with the destination)."""
     if interval_mi <= 0:
         raise ValueError("interval_mi must be positive")
     miles = [0.0]
@@ -95,8 +80,9 @@ def position_at_mile(polyline: Sequence[LatLon], cum: list[float], mile: float) 
 def sub_path(
     polyline: Sequence[LatLon], cum: list[float], start_mi: float, end_mi: float
 ) -> list[LatLon]:
-    """The part of the polyline between two mile markers, with exact endpoints."""
-    inner = [p for p, m in zip(polyline, cum, strict=True) if start_mi < m < end_mi]
+    lo = bisect.bisect_right(cum, start_mi)
+    hi = bisect.bisect_left(cum, end_mi)
+    inner = polyline[lo:hi]
     return [
         position_at_mile(polyline, cum, start_mi),
         *inner,
@@ -111,7 +97,6 @@ def sample_checkpoints(
     duration_s: float,
     time_anchors: Sequence[tuple[int, float]] | None = None,
 ) -> list[CheckpointPosition]:
-    """Checkpoints every ``interval_mi`` miles (plus origin and destination) with ETAs."""
     if departure.tzinfo is None:
         raise ValueError("departure must be timezone-aware")
     if duration_s < 0:

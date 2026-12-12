@@ -50,7 +50,6 @@ def test_plan_returns_three_scored_routes(demo):
         assert cps[0]["mile"] == 0
         assert cps[-1]["mile"] == pytest.approx(route["distance_mi"], abs=0.1)
         assert len(route["segments"]) == len(cps) - 1
-        # Segments join up and use [lon, lat] order.
         first = route["segments"][0]["path"][0]
         assert first == pytest.approx([DENVER["lon"], DENVER["lat"]], abs=1e-3)
         assert cps[1]["mile"] == pytest.approx(25, abs=0.1)
@@ -61,7 +60,7 @@ def test_plan_returns_three_scored_routes(demo):
     [
         {"interval_mi": 15},
         {"load_lbs": 90_000},
-        {"departure": "2026-12-12T06:00:00"},  # no timezone
+        {"departure": "2026-12-12T06:00:00"},
         {"origin": {"lat": 200, "lon": 0}},
     ],
 )

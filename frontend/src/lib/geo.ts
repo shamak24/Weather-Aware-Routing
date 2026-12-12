@@ -1,7 +1,6 @@
 import type { LonLat, Route } from '../api/types'
 
 const dist = (a: LonLat, b: LonLat) => {
-  // Planar distance with longitude scaled by latitude: fine for interpolating along a road.
   const k = Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180))
   return Math.hypot((b[0] - a[0]) * k, b[1] - a[1])
 }
@@ -22,7 +21,45 @@ function pointAlong(path: LonLat[], fraction: number): LonLat {
   return path[path.length - 1]
 }
 
-/** Point on the route at a road mile (segments carry their mile range). */
+function pathUntil(path: LonLat[], fraction: number): LonLat[] {
+  if (fraction >= 1) return path
+  if (fraction <= 0 || path.length < 2) return [path[0]]
+  const lengths = path.slice(1).map((p, i) => dist(path[i], p))
+  let target = fraction * lengths.reduce((s, l) => s + l, 0)
+  const out: LonLat[] = [path[0]]
+  for (let i = 0; i < lengths.length; i++) {
+    if (target <= lengths[i]) {
+      const t = lengths[i] ? target / lengths[i] : 0
+      const [a, b] = [path[i], path[i + 1]]
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
+      return out
+    }
+    target -= lengths[i]
+    out.push(path[i + 1])
+  }
+  return out
+}
+
+export function travelledPath(route: Route, mile: number): LonLat[] {
+  const out: LonLat[] = []
+  for (const seg of route.segments) {
+    if (mile <= seg.from_mile) break
+    const span = seg.to_mile - seg.from_mile
+    const part =
+      mile >= seg.to_mile ? seg.path : pathUntil(seg.path, span > 0 ? (mile - seg.from_mile) / span : 1)
+    out.push(...(out.length ? part.slice(1) : part))
+  }
+  return out
+}
+
+export function bearingAt(route: Route, mile: number): number {
+  const total = route.distance_mi
+  const a = positionAtMile(route, Math.max(0, Math.min(mile, total) - 1))
+  const b = positionAtMile(route, Math.min(total, Math.max(mile, 0) + 1))
+  const k = Math.cos(((a[1] + b[1]) / 2) * (Math.PI / 180))
+  return (Math.atan2((b[0] - a[0]) * k, b[1] - a[1]) * 180) / Math.PI
+}
+
 export function positionAtMile(route: Route, mile: number): LonLat {
   const segs = route.segments
   if (!segs.length) return [route.checkpoints[0].lon, route.checkpoints[0].lat]
@@ -31,7 +68,6 @@ export function positionAtMile(route: Route, mile: number): LonLat {
   return pointAlong(seg.path, span > 0 ? (mile - seg.from_mile) / span : 0)
 }
 
-/** Road mile reached `elapsedS` seconds after departure (clamped to the trip). */
 export function mileAtElapsed(route: Route, elapsedS: number): number {
   const cps = route.checkpoints
   if (elapsedS <= 0) return 0
@@ -62,7 +98,6 @@ export function boundsOf(routes: Route[]): [LonLat, LonLat] {
   ]
 }
 
-/** Route as [lat, lon] points, thinned to at most `max` (for the heatmap request). */
 export function thinPath(route: Route, max = 300): [number, number][] {
   const all = route.segments.flatMap((s, i) => (i ? s.path.slice(1) : s.path))
   const step = Math.max(1, Math.ceil(all.length / max))

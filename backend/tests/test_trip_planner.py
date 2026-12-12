@@ -31,10 +31,19 @@ class FakeRouter:
         self.via_results = list(via_results)
         self.calls = []
 
-    async def routes(self, waypoints, *, vehicle_weight_lbs, depart_at=None, max_alternatives=0):
-        self.calls.append((list(waypoints), vehicle_weight_lbs, depart_at, max_alternatives))
-        if len(waypoints) == 2:
+    @property
+    def fallback_kinds(self):
+        return [kind for kind, *_ in self.calls[1:]]
+
+    async def routes(
+        self, waypoints, *, vehicle_weight_lbs, depart_at=None, max_alternatives=0, avoid_boxes=()
+    ):
+        kind = "avoid" if avoid_boxes else ("via" if len(waypoints) == 3 else "primary")
+        self.calls.append((kind, list(waypoints), vehicle_weight_lbs, depart_at, max_alternatives))
+        if kind == "primary":
             return self.primary
+        if not self.via_results:
+            raise NoRouteFound("TomTom", "nothing left")
         result = self.via_results.pop(0)
         if isinstance(result, Exception):
             raise result
@@ -42,8 +51,6 @@ class FakeRouter:
 
 
 class FakeWeather:
-    """Wind depends on latitude: routes further north are windier."""
-
     def __init__(self, wind_for_lat):
         self.wind_for_lat = wind_for_lat
         self.requests = []
@@ -94,17 +101,14 @@ def test_plans_three_routes_and_recommends_the_calm_one():
     plan = asyncio.run(planner(router, weather).plan(request()))
 
     assert [r.id for r in plan.routes] == ["A", "B", "C"]
-    # Route B is fastest but windy (40 mph + 42k lb -> Severe).
     b = plan.routes[1]
     assert b.risk.miles(RiskLevel.SEVERE) > 0
     assert any("load over 40,000 lb" in d for c in b.checkpoints for d in c.assessment.drivers)
     assert plan.recommendation.recommended_id == "A"
     assert plan.recommendation.ranking == ["A", "C", "B"]
-    # One weather call for every checkpoint of every route.
     assert len(weather.requests) == 1
     assert weather.requests[0][0] == sum(len(r.checkpoints) for r in plan.routes)
-    # Truck weight = load + tare; departure passed through for future trips.
-    _, weight, depart_at, max_alts = router.calls[0]
+    _, _, weight, depart_at, max_alts = router.calls[0]
     assert weight == 77_000
     assert depart_at == NOW + timedelta(hours=2)
     assert max_alts == 2
@@ -119,15 +123,24 @@ def test_checkpoint_miles_match_provider_road_distance():
     a = plan.routes[0]
     assert a.checkpoints[-1].position.mile == pytest.approx(a.distance_mi)
     assert sum(a.risk.miles_by_level.values()) == pytest.approx(a.distance_mi)
-    # Spacing is in road miles, not polyline miles.
     assert [round(c.position.mile, 6) for c in a.checkpoints[:3]] == [0, 10, 20]
 
 
-def test_duplicate_and_failed_via_routes_are_skipped():
+def test_avoid_boxes_are_tried_before_via_points():
+    router = FakeRouter([provider_route(40.0)])
+    router.via_results = [provider_route(40.4), provider_route(39.6)]
+
+    plan = asyncio.run(planner(router, FakeWeather(lambda lat: 5)).plan(request()))
+
+    assert len(plan.routes) == 3
+    assert router.fallback_kinds == ["avoid", "avoid"]
+
+
+def test_falls_back_to_via_points_skipping_duplicates_and_failures():
     router = FakeRouter([provider_route(40.0)])
     router.via_results = [
-        provider_route(40.0),  # same as primary -> duplicate
-        NoRouteFound("TomTom", "via in the ocean"),
+        provider_route(40.0),
+        NoRouteFound("TomTom", "no way around the boxes"),
         provider_route(40.4),
         provider_route(39.6),
     ]
@@ -136,6 +149,8 @@ def test_duplicate_and_failed_via_routes_are_skipped():
 
     assert len(plan.routes) == 3
     assert plan.routes[1].polyline[20][0] == pytest.approx(40.4)
+    assert router.fallback_kinds[:2] == ["avoid", "avoid"]
+    assert set(router.fallback_kinds[2:]) == {"via"}
 
 
 def test_rate_limit_during_fallback_is_not_swallowed():
@@ -151,7 +166,7 @@ def test_departure_now_is_sent_as_now():
 
     asyncio.run(planner(router, FakeWeather(lambda lat: 5)).plan(request(departure=NOW)))
 
-    assert router.calls[0][2] is None
+    assert router.calls[0][3] is None
 
 
 @pytest.mark.parametrize(
@@ -159,7 +174,7 @@ def test_departure_now_is_sent_as_now():
     [
         {"departure": NOW - timedelta(hours=2)},
         {"departure": NOW + timedelta(days=8)},
-        {"departure": datetime(2026, 12, 12, 9, 0)},  # naive
+        {"departure": datetime(2026, 12, 12, 9, 0)},
         {"interval_mi": 15},
         {"load_lbs": -5},
         {"destination": ORIGIN},

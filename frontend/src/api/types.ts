@@ -1,5 +1,3 @@
-// Mirrors the JSON produced by backend/api/presenters.py. Coordinates are [lon, lat].
-
 export type RiskKey = 'low' | 'moderate' | 'high' | 'severe' | 'no_travel'
 export type LonLat = [number, number]
 
@@ -12,7 +10,7 @@ export interface Place {
 export interface PlanRequest {
   origin: Place
   destination: Place
-  departure: string // ISO 8601 with offset
+  departure: string
   load_lbs: number
   interval_mi: 10 | 25 | 50
 }
@@ -72,7 +70,7 @@ export interface TripPlan {
 }
 
 export interface HeatmapRequest {
-  paths: [number, number][][] // [lat, lon]
+  paths: [number, number][][]
   start: string
   hours: number
   load_lbs: number
@@ -85,7 +83,7 @@ export interface Heatmap {
   spacing_mi: number
   cell_deg: { lat: number; lon: number }
   points: LonLat[]
-  // Hour-major: value for point i at hour h is at h * points.length + i.
+
   values: {
     risk: number[]
     wind_level: number[]

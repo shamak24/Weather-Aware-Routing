@@ -1,13 +1,3 @@
-"""Turn per-checkpoint risk levels into route-level mileage and average risk.
-
-Each stretch of road between two consecutive checkpoints is assigned the
-*worse* of its two endpoint levels. This is deliberately conservative: a
-hazard detected at either end is assumed to apply to the whole stretch.
-
-Average risk is the distance-weighted mean of the stretch scores
-(Low 0 … No Travel 4).
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -28,7 +18,6 @@ class RouteRiskSummary:
 
 
 def summarize_route(checkpoints: Sequence[tuple[float, RiskLevel]]) -> RouteRiskSummary:
-    """Summarize risk from ``(mile, level)`` pairs ordered by mile."""
     if not checkpoints:
         raise ValueError("at least one checkpoint is required")
     miles_seen = [m for m, _ in checkpoints]
@@ -45,7 +34,6 @@ def summarize_route(checkpoints: Sequence[tuple[float, RiskLevel]]) -> RouteRisk
 
     distance = checkpoints[-1][0] - checkpoints[0][0]
     max_level = max(level for _, level in checkpoints)
-    # A single checkpoint (or zero-length route) has no stretches to weight.
     avg = weighted / distance if distance > 0 else float(max_level)
 
     return RouteRiskSummary(

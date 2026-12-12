@@ -1,6 +1,102 @@
 @import 'tailwindcss';
 @import 'maplibre-gl/dist/maplibre-gl.css';
 
+@theme {
+  --color-brand-50: color-mix(in srgb, var(--accent) 9%, var(--color-surface));
+  --color-brand-100: color-mix(in srgb, var(--accent) 18%, var(--color-surface));
+  --color-brand-200: color-mix(in srgb, var(--accent) 34%, var(--color-surface));
+  --color-brand-500: var(--accent);
+  --color-brand-600: var(--accent-strong);
+  --color-brand-700: color-mix(in srgb, var(--accent) 78%, var(--color-fg));
+  --color-on-brand: var(--on-accent);
+
+  --color-surface: #ffffff;
+  --color-canvas: #f6f7f9;
+  --color-subtle: #fafafa;
+  --color-muted: #f4f4f5;
+  --color-muted-strong: #e4e4e7;
+  --color-line-soft: #f1f1f3;
+  --color-line: #e4e4e7;
+  --color-line-strong: #d4d4d8;
+  --color-line-hover: #a1a1aa;
+  --color-fg: #18181b;
+  --color-fg-2: #3f3f46;
+  --color-fg-3: #52525b;
+  --color-fg-muted: #71717a;
+  --color-fg-subtle: #a1a1aa;
+
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.06);
+  --shadow-float: 0 4px 6px -2px rgb(16 24 40 / 0.05), 0 12px 24px -4px rgb(16 24 40 / 0.12);
+}
+
+:root {
+  --accent: #2f6bff;
+  --accent-strong: #1f57e8;
+  --on-accent: #ffffff;
+  --risk-low-fg: #3f5576;
+  --risk-moderate-fg: #8a5a00;
+  --risk-high-fg: #a3430a;
+  --risk-severe-fg: #a5161f;
+  color-scheme: light;
+}
+
+html[data-accent='cyan'] {
+  --accent: #0891b2;
+  --accent-strong: #0e7490;
+}
+
+html[data-accent='graphite'] {
+  --accent: #18181b;
+  --accent-strong: #3f3f46;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --color-surface: #13161c;
+  --color-canvas: #0b0d11;
+  --color-subtle: #171b22;
+  --color-muted: #1d222b;
+  --color-muted-strong: #29303b;
+  --color-line-soft: #1d222b;
+  --color-line: #272d38;
+  --color-line-strong: #343c49;
+  --color-line-hover: #4b5563;
+  --color-fg: #eef0f3;
+  --color-fg-2: #d0d5dd;
+  --color-fg-3: #b3bac6;
+  --color-fg-muted: #8d95a3;
+  --color-fg-subtle: #5f6876;
+  --color-red-50: #2a1215;
+  --color-red-200: #5c1f25;
+  --color-red-600: #ff6b74;
+  --color-red-700: #ff8f96;
+  --color-red-900: #ffd5d8;
+  --color-amber-50: #2a2010;
+  --color-amber-200: #5a4415;
+  --color-amber-700: #f5c451;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-float: 0 8px 28px -6px rgb(0 0 0 / 0.55);
+  --accent: #4d82ff;
+  --accent-strong: #3a6ff0;
+  --risk-low-fg: #b2c3dd;
+  --risk-moderate-fg: #f5c84c;
+  --risk-high-fg: #ff9d5c;
+  --risk-severe-fg: #ff858d;
+}
+
+html[data-theme='dark'][data-accent='cyan'] {
+  --accent: #22c3e0;
+  --accent-strong: #14a9c6;
+  --on-accent: #052a33;
+}
+
+html[data-theme='dark'][data-accent='graphite'] {
+  --accent: #f4f4f5;
+  --accent-strong: #d4d4d8;
+  --on-accent: #111214;
+}
+
 html,
 body,
 #root {
@@ -9,29 +105,92 @@ body,
 
 body {
   margin: 0;
-  background: #f8fafc;
-  color: #0f172a;
-  font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
 }
 
-/* deck.gl draws on a canvas layered over the map; keep popups above it. */
+input[type='range'],
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+.maplibregl-marker {
+  z-index: 5;
+}
+
 .maplibregl-popup {
   z-index: 10;
 }
 
+.maplibregl-ctrl-group {
+  border-radius: 10px !important;
+  box-shadow: var(--shadow-float) !important;
+  overflow: hidden;
+  background: var(--color-surface) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top-color: var(--color-line) !important;
+}
+
+html[data-theme='dark'] .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+html[data-theme='dark'] .maplibregl-ctrl-attrib {
+  background: rgb(19 22 28 / 0.75);
+  color: var(--color-fg-muted);
+}
+
+html[data-theme='dark'] .maplibregl-ctrl-attrib a {
+  color: var(--color-fg-3);
+}
+
 .checkpoint-popup .maplibregl-popup-content {
-  border-radius: 10px;
-  padding: 10px 12px;
-  box-shadow: 0 6px 20px rgb(15 23 42 / 0.18);
+  background: var(--color-surface);
+  color: var(--color-fg-2);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-float);
+}
+
+.checkpoint-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.checkpoint-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.checkpoint-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--color-surface);
+}
+
+.checkpoint-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.checkpoint-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.checkpoint-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--color-surface);
+}
+
+.checkpoint-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--color-surface);
+}
+
+.checkpoint-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--color-surface);
 }
 
 .checkpoint-popup .maplibregl-popup-close-button {
-  font-size: 16px;
-  padding: 2px 6px;
-  color: #64748b;
+  color: var(--color-fg-subtle);
+  font-size: 18px;
+  padding: 4px 9px;
+  border-radius: 0 12px 0 8px;
+}
+
+.checkpoint-popup .maplibregl-popup-close-button:hover {
+  background: var(--color-muted);
+  color: var(--color-fg);
 }

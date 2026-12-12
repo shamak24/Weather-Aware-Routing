@@ -66,18 +66,14 @@ def test_snow_bands(rate, expected):
 @pytest.mark.parametrize(
     ("mph", "load", "expected"),
     [
-        # >= 55 mph is No Travel for any load
         (55, 0, NT),
         (60, 10_000, NT),
-        # 45–54 mph: No Travel only when load > 30,000 lb
         (45, 30_000, S),
         (45, 30_001, NT),
         (54.9, 45_000, NT),
-        # 35–44 mph: Severe only when load > 40,000 lb
         (35, 40_000, H),
         (35, 40_001, S),
         (44.9, 80_000, S),
-        # Below 35 mph the load never matters
         (34.9, 80_000, M),
         (10, 80_000, L),
     ],

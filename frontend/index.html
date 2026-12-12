@@ -8,7 +8,26 @@
       name="description"
       content="Compare truck routes by forecast weather risk at your ETA, adjusted for load weight."
     />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
     <title>Weather-Aware Truck Routing</title>
+    <script>
+      ;(function () {
+        var theme = { appearance: 'system', accent: 'blue' }
+        try {
+          Object.assign(theme, JSON.parse(localStorage.getItem('wa-theme') || '{}'))
+        } catch (e) {}
+        var dark =
+          theme.appearance === 'dark' ||
+          (theme.appearance === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.documentElement.dataset.accent = theme.accent
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

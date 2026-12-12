@@ -12,13 +12,12 @@ export const RISK_LABEL: Record<RiskKey, string> = {
   no_travel: 'No Travel',
 }
 
-// Ordered green → purple; chosen to stay distinguishable on the light basemap.
 export const RISK_HEX: Record<RiskKey, string> = {
-  low: '#16a34a',
-  moderate: '#eab308',
-  high: '#f97316',
-  severe: '#dc2626',
-  no_travel: '#7e22ce',
+  low: '#7b93b5',
+  moderate: '#e3a008',
+  high: '#ec6a12',
+  severe: '#dc2f3c',
+  no_travel: '#18181b',
 }
 
 type RGB = [number, number, number]
@@ -32,14 +31,24 @@ export const RISK_RGB: Record<RiskKey, RGB> = Object.fromEntries(
   RISK_LEVELS.map((k) => [k, hexToRgb(RISK_HEX[k])]),
 ) as Record<RiskKey, RGB>
 
-/** Backend numeric score (0–4) → key. */
+export const RISK_FILL: Record<RiskKey, string> = {
+  ...RISK_HEX,
+  no_travel: 'repeating-linear-gradient(135deg, #18181b 0 3px, #f4f4f5 3px 5px)',
+}
+
 export const riskFromScore = (score: number): RiskKey => RISK_LEVELS[Math.max(0, Math.min(4, score))]
 
-/** Tailwind-free inline chip style for a level. */
-export function riskChipStyle(level: RiskKey): CSSProperties {
+export function riskBadgeStyle(level: RiskKey): CSSProperties {
+  if (level === 'no_travel') {
+    return {
+      backgroundColor: RISK_HEX.no_travel,
+      color: '#ffffff',
+      boxShadow: 'inset 0 0 0 1px rgb(255 255 255 / 0.22)',
+    }
+  }
   return {
-    backgroundColor: `${RISK_HEX[level]}1f`,
-    color: level === 'moderate' ? '#854d0e' : RISK_HEX[level],
-    borderColor: `${RISK_HEX[level]}55`,
+    backgroundColor: `${RISK_HEX[level]}24`,
+    color: `var(--risk-${level}-fg)`,
+    boxShadow: `inset 0 0 0 1px ${RISK_HEX[level]}45`,
   }
 }

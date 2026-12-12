@@ -1,15 +1,9 @@
-"""Django settings for the Weather-Aware Truck Routing backend.
-
-All environment-specific values come from environment variables (loaded from
-the repo-root .env in development). See .env.example for the full list.
-"""
-
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-BASE_DIR = Path(__file__).resolve().parent.parent  # backend/
+BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 
@@ -56,7 +50,6 @@ TEMPLATES = [
     }
 ]
 
-# Nothing is persisted; SQLite keeps Django happy without extra infrastructure.
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -68,7 +61,7 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
         "LOCATION": "weather-routing",
-        "TIMEOUT": 60 * 30,  # forecasts refresh hourly; 30 min keeps data fresh
+        "TIMEOUT": 60 * 30,
         "OPTIONS": {"MAX_ENTRIES": 50_000},
     }
 }
@@ -77,8 +70,6 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_TZ = True
 
-# The built React app (frontend/dist) is served from the site root by WhiteNoise;
-# index.html is rendered by api.views.spa_index for any non-API path.
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
@@ -96,10 +87,7 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
 }
 
-# --- Third-party providers ---------------------------------------------------
 TOMTOM_API_KEY = os.getenv("TOMTOM_API_KEY", "")
-# Free tier is limited per IP (shared on many networks/hosts); an API key switches to
-# Open-Meteo's customer endpoint with its own quota.
 OPEN_METEO_API_KEY = os.getenv("OPEN_METEO_API_KEY", "")
 OPEN_METEO_BASE_URL = os.getenv(
     "OPEN_METEO_BASE_URL",
@@ -108,7 +96,6 @@ OPEN_METEO_BASE_URL = os.getenv(
     else "https://api.open-meteo.com/v1/forecast",
 )
 TRUCK_TARE_LBS = int(os.getenv("TRUCK_TARE_LBS", "35000"))
-# Synthetic routes/weather for offline development. Never enable in production.
 DEMO_PROVIDERS = os.getenv("DEMO_PROVIDERS", "false").lower() == "true"
 PROVIDER_TIMEOUT_S = float(os.getenv("PROVIDER_TIMEOUT_S", "15"))
 
@@ -117,4 +104,8 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "httpx": {"level": "WARNING"},
+        "httpcore": {"level": "WARNING"},
+    },
 }

@@ -8,6 +8,10 @@ const INTERVALS = [10, 25, 50] as const
 const MAX_LOAD = 80_000
 const MAX_DAYS_AHEAD = 7
 
+const LABEL = 'mb-1.5 block text-[13px] font-medium text-fg-2'
+const FIELD =
+  'h-10 w-full min-w-0 rounded-lg border border-line-strong bg-surface text-sm text-fg tabular-nums shadow-[0_1px_2px_rgb(16_24_40/0.05)] transition outline-none hover:border-line-hover focus:border-brand-500 focus:ring-4 focus:ring-brand-100'
+
 interface Props {
   onSubmit: (request: PlanRequest) => void
   pending: boolean
@@ -59,14 +63,14 @@ export const TripForm = memo(function TripForm({ onSubmit, pending }: Props) {
   }
 
   const show = (msg: string | boolean) =>
-    touched && typeof msg === 'string' ? <p className="mt-1 text-xs text-red-600">{msg}</p> : null
+    touched && typeof msg === 'string' ? <p className="mt-1.5 text-[13px] text-red-600">{msg}</p> : null
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <div>
         <PlaceInput
-          label="From"
-          placeholder="City or address"
+          label="Origin"
+          placeholder="Search a city or address"
           value={origin}
           onChange={setOrigin}
           marker="origin"
@@ -75,8 +79,8 @@ export const TripForm = memo(function TripForm({ onSubmit, pending }: Props) {
       </div>
       <div>
         <PlaceInput
-          label="To"
-          placeholder="City or address"
+          label="Destination"
+          placeholder="Search a city or address"
           value={destination}
           onChange={setDestination}
           marker="destination"
@@ -84,22 +88,22 @@ export const TripForm = memo(function TripForm({ onSubmit, pending }: Props) {
         {show(errors.destination || errors.same)}
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
         <div>
-          <label htmlFor="departure" className="mb-1 block text-xs font-medium text-slate-600">
-            Departure <span className="font-normal text-slate-400">({localTimeZone})</span>
+          <label htmlFor="departure" className={LABEL}>
+            Departure <span className="font-normal text-fg-subtle">{localTimeZone}</span>
           </label>
           <input
             id="departure"
             type="datetime-local"
-            className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm shadow-xs outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20"
+            className={`${FIELD} px-3`}
             value={departure}
             onChange={(e) => setDeparture(e.target.value)}
           />
           {show(errors.departure)}
         </div>
         <div>
-          <label htmlFor="load" className="mb-1 block text-xs font-medium text-slate-600">
+          <label htmlFor="load" className={LABEL}>
             Load weight
           </label>
           <div className="relative">
@@ -110,11 +114,11 @@ export const TripForm = memo(function TripForm({ onSubmit, pending }: Props) {
               min={0}
               max={MAX_LOAD}
               step={500}
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-8 pl-2.5 text-sm shadow-xs outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20"
+              className={`${FIELD} pr-9 pl-3`}
               value={load}
               onChange={(e) => setLoad(e.target.value)}
             />
-            <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-slate-400">
+            <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-fg-subtle">
               lb
             </span>
           </div>
@@ -123,15 +127,15 @@ export const TripForm = memo(function TripForm({ onSubmit, pending }: Props) {
       </div>
 
       <fieldset>
-        <legend className="mb-1 block text-xs font-medium text-slate-600">Weather checkpoint every</legend>
-        <div className="grid grid-cols-3 rounded-lg bg-slate-100 p-0.5">
+        <legend className={LABEL}>Weather checkpoint every</legend>
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
           {INTERVALS.map((mi) => (
             <label
               key={mi}
-              className={`cursor-pointer rounded-md py-1.5 text-center text-sm transition has-focus-visible:ring-2 has-focus-visible:ring-sky-500 ${
+              className={`cursor-pointer rounded-md py-1.5 text-center text-sm font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-brand-500 ${
                 interval === mi
-                  ? 'bg-white font-medium text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
+                  ? 'bg-surface text-fg shadow-[0_1px_3px_rgb(16_24_40/0.1)]'
+                  : 'text-fg-muted hover:text-fg'
               }`}
             >
               <input
@@ -151,10 +155,10 @@ export const TripForm = memo(function TripForm({ onSubmit, pending }: Props) {
       <button
         type="submit"
         disabled={pending}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-70"
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-500 text-sm font-semibold text-on-brand shadow-[0_1px_2px_rgb(16_24_40/0.1),inset_0_1px_0_rgb(255_255_255/0.12)] transition hover:bg-brand-600 focus-visible:ring-4 focus-visible:ring-brand-200 focus-visible:outline-none active:bg-brand-700 disabled:cursor-wait disabled:opacity-70"
       >
         {pending && (
-          <span className="size-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+          <span className="size-4 animate-spin rounded-full border-2 border-on-brand/30 border-t-on-brand" />
         )}
         {pending ? 'Checking routes and weather…' : 'Find safest route'}
       </button>

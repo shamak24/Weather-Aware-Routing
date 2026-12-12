@@ -1,5 +1,3 @@
-"""Builds provider adapters from settings (real APIs, or demo stand-ins)."""
-
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -35,6 +33,5 @@ async def providers() -> AsyncIterator[Providers]:
         weather = OpenMeteoClient(
             http, settings.OPEN_METEO_BASE_URL, api_key=settings.OPEN_METEO_API_KEY, cache=cache
         )
-        # TomTom raises ProviderNotConfigured here if the key is missing.
         tomtom = TomTomClient(settings.TOMTOM_API_KEY, http)
         yield Providers(tomtom, tomtom, weather)

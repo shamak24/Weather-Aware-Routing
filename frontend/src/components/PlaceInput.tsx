@@ -13,7 +13,6 @@ interface Props {
   marker: 'origin' | 'destination'
 }
 
-/** Accessible combobox: type to search, arrows to move, Enter to pick, Esc to close. */
 export function PlaceInput({ label, placeholder, value, onChange, marker }: Props) {
   const id = useId()
   const [text, setText] = useState(value?.label ?? '')
@@ -59,14 +58,14 @@ export function PlaceInput({ label, placeholder, value, onChange, marker }: Prop
 
   return (
     <div className="relative">
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-slate-600">
+      <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-fg-2">
         {label}
       </label>
       <div className="relative">
         <span
           aria-hidden
-          className={`absolute top-1/2 left-3 size-2.5 -translate-y-1/2 rounded-full ring-2 ring-white ${
-            marker === 'origin' ? 'bg-slate-900' : 'bg-sky-600'
+          className={`absolute top-1/2 left-3.5 size-2.5 -translate-y-1/2 rounded-full ${
+            marker === 'origin' ? 'border-2 border-fg bg-surface' : 'bg-brand-500 ring-3 ring-brand-100'
           }`}
         />
         <input
@@ -77,7 +76,7 @@ export function PlaceInput({ label, placeholder, value, onChange, marker }: Prop
           aria-autocomplete="list"
           aria-activedescendant={showList && results.length ? `${id}-opt-${active}` : undefined}
           autoComplete="off"
-          className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-8 pl-8 text-sm shadow-xs outline-none placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20"
+          className="h-10 w-full rounded-lg border border-line-strong bg-surface pr-9 pl-9 text-sm text-fg shadow-[0_1px_2px_rgb(16_24_40/0.05)] transition outline-none placeholder:text-fg-subtle hover:border-line-hover focus:border-brand-500 focus:ring-4 focus:ring-brand-100"
           placeholder={placeholder}
           value={text}
           onChange={(e) => {
@@ -91,14 +90,14 @@ export function PlaceInput({ label, placeholder, value, onChange, marker }: Prop
           onKeyDown={onKeyDown}
         />
         {isFetching && (
-          <span className="absolute top-1/2 right-3 size-3.5 -translate-y-1/2 animate-spin rounded-full border-2 border-slate-300 border-t-sky-600" />
+          <span className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-line border-t-brand-500" />
         )}
       </div>
       {showList && (
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
+          className="absolute z-20 mt-1.5 max-h-64 w-full overflow-auto rounded-xl border border-line bg-surface p-1 text-sm shadow-[var(--shadow-float)]"
         >
           {results.map((place, i) => (
             <li
@@ -106,7 +105,9 @@ export function PlaceInput({ label, placeholder, value, onChange, marker }: Prop
               id={`${id}-opt-${i}`}
               role="option"
               aria-selected={i === active}
-              className={`cursor-pointer px-3 py-2 ${i === active ? 'bg-sky-50 text-sky-900' : 'text-slate-700'}`}
+              className={`cursor-pointer rounded-lg px-3 py-2 ${
+                i === active ? 'bg-muted text-fg' : 'text-fg-2'
+              }`}
               onMouseDown={(e) => e.preventDefault()}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(place)}
@@ -115,7 +116,7 @@ export function PlaceInput({ label, placeholder, value, onChange, marker }: Prop
             </li>
           ))}
           {!results.length && (
-            <li className="px-3 py-2 text-slate-500">{isError ? 'Search failed' : 'No matches'}</li>
+            <li className="px-3 py-2 text-fg-muted">{isError ? 'Search failed' : 'No matches'}</li>
           )}
         </ul>
       )}

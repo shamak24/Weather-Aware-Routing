@@ -1,5 +1,3 @@
-"""Corridor weather heatmap: hourly values for a grid of points around the routes."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -20,10 +18,9 @@ class Heatmap:
     times: list[datetime]
     points: list[LatLon]
     spacing_mi: float
-    cell_deg: tuple[float, float]  # (lat, lon) size of one grid cell
-    # Flat, hour-major arrays: value for point i at hour h is at index h * len(points) + i.
+    cell_deg: tuple[float, float]
     risk: list[int]
-    wind_level: list[int]  # after load rules
+    wind_level: list[int]
     rain_level: list[int]
     snow_level: list[int]
     wind_mph: list[float]

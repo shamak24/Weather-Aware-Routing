@@ -1,9 +1,3 @@
-"""TomTom adapter: truck routing (with alternatives) and place search.
-
-Docs: https://developer.tomtom.com/routing-api/documentation
-      https://developer.tomtom.com/search-api/documentation
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -13,6 +7,7 @@ from urllib.parse import quote
 
 import httpx
 
+from domain.alternatives import Box
 from domain.types import LatLon
 
 from .errors import NoRouteFound, ProviderError, ProviderNotConfigured
@@ -37,7 +32,6 @@ class ProviderRoute:
     duration_s: float
     traffic_delay_s: float
     time_anchors: list[tuple[int, float]]
-    """(polyline index, seconds since departure) pairs from turn-by-turn guidance."""
 
 
 def lbs_to_kg(lbs: float) -> int:
@@ -45,7 +39,6 @@ def lbs_to_kg(lbs: float) -> int:
 
 
 def _clean_anchors(raw: list[tuple[int, float]], last_index: int) -> list[tuple[int, float]]:
-    """Keep anchors that move strictly forward along the route and never back in time."""
     anchors: list[tuple[int, float]] = []
     for index, elapsed in sorted(raw):
         if not 0 < index < last_index:
@@ -57,7 +50,6 @@ def _clean_anchors(raw: list[tuple[int, float]], last_index: int) -> list[tuple[
 
 
 def parse_route(route: dict) -> ProviderRoute:
-    """Convert one element of TomTom's ``routes`` array."""
     try:
         summary = route["summary"]
         polyline: list[LatLon] = []
@@ -65,7 +57,6 @@ def parse_route(route: dict) -> ProviderRoute:
         leg_time = 0.0
         for leg in route["legs"]:
             polyline.extend((p["latitude"], p["longitude"]) for p in leg["points"])
-            # Leg boundaries are reliable anchors even without guidance.
             leg_time += leg["summary"]["travelTimeInSeconds"]
             raw_anchors.append((len(polyline) - 1, leg_time))
         for instruction in route.get("guidance", {}).get("instructions", []):
@@ -84,7 +75,6 @@ def parse_route(route: dict) -> ProviderRoute:
 
 
 def _error_message(body: object) -> tuple[str | None, str]:
-    """Extract (code, message) from TomTom's two error body formats."""
     if isinstance(body, dict):
         if detailed := body.get("detailedError"):
             return detailed.get("code"), detailed.get("message", "unknown error")
@@ -105,9 +95,9 @@ class TomTomClient:
         self._client = client
         self._base = base_url.rstrip("/")
 
-    async def _get(self, path: str, params: dict) -> dict:
+    async def _get(self, path: str, params: dict, json_body: dict | None = None) -> dict:
         status, body = await get_json(
-            self._client, PROVIDER, f"{self._base}{path}", {"key": self._key, **params}
+            self._client, PROVIDER, f"{self._base}{path}", {"key": self._key, **params}, json_body
         )
         if status == 200 and isinstance(body, dict):
             return body
@@ -125,11 +115,8 @@ class TomTomClient:
         vehicle_weight_lbs: float,
         depart_at: datetime | None = None,
         max_alternatives: int = 0,
+        avoid_boxes: Sequence[Box] = (),
     ) -> list[ProviderRoute]:
-        """Truck routes through ``waypoints`` (origin, optional vias, destination).
-
-        ``depart_at=None`` means "now". TomTom rejects departure times in the past.
-        """
         if len(waypoints) < 2:
             raise ValueError("need at least origin and destination")
         locations = ":".join(f"{lat:.6f},{lon:.6f}" for lat, lon in waypoints)
@@ -146,31 +133,46 @@ class TomTomClient:
         if max_alternatives:
             params["maxAlternatives"] = max_alternatives
 
-        body = await self._get(f"/routing/1/calculateRoute/{locations}/json", params)
+        json_body = None
+        if avoid_boxes:
+            json_body = {
+                "avoidAreas": {
+                    "rectangles": [
+                        {
+                            "southWestCorner": {"latitude": sw[0], "longitude": sw[1]},
+                            "northEastCorner": {"latitude": ne[0], "longitude": ne[1]},
+                        }
+                        for sw, ne in avoid_boxes
+                    ]
+                }
+            }
+        body = await self._get(f"/routing/1/calculateRoute/{locations}/json", params, json_body)
         routes = [parse_route(r) for r in body.get("routes", [])]
         if not routes:
             raise NoRouteFound(PROVIDER, "no route returned")
         return routes
 
     async def search(self, query: str, limit: int = 5) -> list[Place]:
-        """Typeahead search for addresses, cities and points of interest in North America."""
         query = query.strip()
         if not query:
             return []
         body = await self._get(
             f"/search/2/search/{quote(query, safe='')}.json",
-            {"limit": limit, "typeahead": "true", "countrySet": "US,CA,MX"},
+            {"limit": limit, "typeahead": "true"},
         )
-        places = []
+        places: list[Place] = []
+        seen: set[tuple[str, float, float]] = set()
         for result in body.get("results", []):
             try:
-                places.append(
-                    Place(
-                        label=result["address"]["freeformAddress"],
-                        lat=result["position"]["lat"],
-                        lon=result["position"]["lon"],
-                    )
+                place = Place(
+                    label=result["address"]["freeformAddress"],
+                    lat=result["position"]["lat"],
+                    lon=result["position"]["lon"],
                 )
             except KeyError:
                 continue
+            key = (place.label, round(place.lat, 3), round(place.lon, 3))
+            if key not in seen:
+                seen.add(key)
+                places.append(place)
         return places

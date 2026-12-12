@@ -1,19 +1,14 @@
-"""Orchestrates a trip plan: routes -> checkpoints -> weather -> risk -> recommendation.
-
-All I/O goes through the ``Router`` and ``WeatherSource`` protocols, so tests
-can drive the full flow with in-memory fakes.
-"""
-
 from __future__ import annotations
 
 import asyncio
 import dataclasses
+import functools
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
-from domain.alternatives import is_duplicate, via_points
+from domain.alternatives import Box, avoid_boxes, is_duplicate, via_points
 from domain.geo import cumulative_miles, haversine_mi
 from domain.recommend import Recommendation, RouteOption, recommend
 from domain.risk import RiskAssessment, assess
@@ -21,13 +16,13 @@ from domain.sampling import ALLOWED_INTERVALS_MI, CheckpointPosition, sample_che
 from domain.scoring import RouteRiskSummary, summarize_route
 from domain.types import LatLon, Weather
 
-from .errors import NoRouteFound, ProviderError, ProviderRateLimited
+from .errors import ProviderError, ProviderRateLimited
 from .tomtom import ProviderRoute
 from .weather import HourlySeries
 
 METERS_PER_MILE = 1609.344
 MAX_DEPARTURE_AHEAD = timedelta(days=7)
-DEPARTURE_GRACE = timedelta(hours=1)  # allow "now-ish" departures entered a bit late
+DEPARTURE_GRACE = timedelta(hours=1)
 MIN_TRIP_MI = 1.0
 ROUTE_IDS = "ABC"
 
@@ -40,6 +35,7 @@ class Router(Protocol):
         vehicle_weight_lbs: float,
         depart_at: datetime | None = None,
         max_alternatives: int = 0,
+        avoid_boxes: Sequence[Box] = (),
     ) -> list[ProviderRoute]: ...
 
 
@@ -50,7 +46,7 @@ class WeatherSource(Protocol):
 
 
 class InvalidTrip(ValueError):
-    """The request is well-formed but cannot be planned (e.g. departure too far ahead)."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +121,6 @@ class TripPlanner:
     async def plan(self, req: TripRequest) -> TripPlan:
         now = self._clock()
         self._validate(req, now)
-        # TomTom rejects past departure times; "now" is equivalent for near-term trips.
         depart_at = req.departure if req.departure > now + timedelta(minutes=1) else None
 
         provider_routes = await self._route_options(req, depart_at)
@@ -160,9 +155,6 @@ class TripPlanner:
         return TripPlan(request=req, routes=routes, recommendation=recommend(options))
 
     def _checkpoints(self, req: TripRequest, route: ProviderRoute) -> list[CheckpointPosition]:
-        # The polyline's measured length differs slightly from the provider's road distance
-        # (what the odometer shows). Space checkpoints and report miles in road miles, so
-        # "every 25 miles" means 25 odometer miles and per-level mileage sums to the route length.
         polyline_mi = cumulative_miles(route.polyline)[-1]
         road_mi = route.distance_m / METERS_PER_MILE
         scale = road_mi / polyline_mi if polyline_mi > 0 and road_mi > 0 else 1.0
@@ -178,39 +170,40 @@ class TripPlanner:
     async def _route_options(
         self, req: TripRequest, depart_at: datetime | None
     ) -> list[ProviderRoute]:
-        weight = req.load_lbs + self._tare
-        routes = await self._router.routes(
-            [req.origin, req.destination],
-            vehicle_weight_lbs=weight,
+        route = functools.partial(
+            self._router.routes,
+            vehicle_weight_lbs=req.load_lbs + self._tare,
             depart_at=depart_at,
-            max_alternatives=self._wanted - 1,
         )
-        routes = routes[: self._wanted]
+        ends = [req.origin, req.destination]
+        routes = (await route(ends, max_alternatives=self._wanted - 1))[: self._wanted]
         if len(routes) >= self._wanted:
             return routes
 
-        # Too few alternatives: force different corridors through sideways via points.
-        attempts = await asyncio.gather(
-            *(
-                self._router.routes(
-                    [req.origin, via, req.destination],
-                    vehicle_weight_lbs=weight,
-                    depart_at=depart_at,
-                )
-                for via in via_points(req.origin, req.destination)
-            ),
-            return_exceptions=True,
-        )
-        for result in attempts:
+        trip_mi = haversine_mi(req.origin, req.destination)
+        existing = [r.polyline for r in routes]
+        attempts = []
+        for half_mi in (max(5.0, trip_mi * 0.03), max(10.0, trip_mi * 0.07)):
+            if boxes := avoid_boxes(existing, req.origin, req.destination, half_mi):
+                attempts.append(route(ends, avoid_boxes=boxes))
+        await self._add_distinct(routes, attempts)
+        if len(routes) >= self._wanted:
+            return routes
+
+        vias = via_points(req.origin, req.destination)
+        await self._add_distinct(routes, [route([req.origin, v, req.destination]) for v in vias])
+        return routes
+
+    async def _add_distinct(self, routes: list[ProviderRoute], attempts: list) -> None:
+        for result in await asyncio.gather(*attempts, return_exceptions=True):
+            if len(routes) >= self._wanted:
+                return
             if isinstance(result, ProviderRateLimited):
                 raise result
-            if isinstance(result, (NoRouteFound, ProviderError)):
-                continue  # via point unreachable (e.g. offshore); try the next one
+            if isinstance(result, ProviderError):
+                continue
             if isinstance(result, BaseException):
                 raise result
             candidate = result[0]
             if not is_duplicate(candidate.polyline, [r.polyline for r in routes]):
                 routes.append(candidate)
-            if len(routes) == self._wanted:
-                break
-        return routes

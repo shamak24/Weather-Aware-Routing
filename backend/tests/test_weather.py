@@ -48,9 +48,6 @@ def make_client(**kwargs):
     return OpenMeteoClient(http_client(), URL, cache=cache, **kwargs)
 
 
-# --- interpolation -------------------------------------------------------------
-
-
 def test_wind_is_interpolated_linearly():
     s = series(wind=[10, 30, 30])
 
@@ -58,7 +55,6 @@ def test_wind_is_interpolated_linearly():
 
 
 def test_precipitation_uses_the_hour_being_driven_through():
-    # Value labelled 07:00 is the total for 06:00–07:00.
     s = series(wind=[0, 0, 0], rain=[0.0, 0.4, 0.0])
 
     assert s.at(T0 + timedelta(minutes=30)).rain_in_hr == pytest.approx(0.4)
@@ -78,9 +74,6 @@ def test_time_outside_window_is_unavailable():
         series(wind=[1, 2]).at(T0 + timedelta(hours=5))
 
 
-# --- client ---------------------------------------------------------------------
-
-
 def test_snap_rounds_to_grid():
     assert snap((39.7392, -104.9903)) == (39.75, -105.0)
 
@@ -96,7 +89,6 @@ def test_batches_dedupes_and_sums_rain_with_showers():
 
     result = asyncio.run(make_client(batch_size=2).hourly(points, T0, T0 + timedelta(hours=1)))
 
-    # First two points snap to the same cell -> 3 unique points -> batches of 2 + 1.
     assert route.call_count == 2
     assert result[0] is result[1]
     assert result[0].rain_in[0] == pytest.approx(0.15)
@@ -109,7 +101,7 @@ def test_batches_dedupes_and_sums_rain_with_showers():
 
 @respx.mock
 def test_cached_points_are_not_refetched():
-    route = respx.get(URL).respond(json=location_payload())  # single location -> object
+    route = respx.get(URL).respond(json=location_payload())
     client = make_client()
     window = (T0, T0 + timedelta(minutes=90))
 
@@ -136,3 +128,29 @@ def test_api_key_is_sent_when_configured():
     asyncio.run(make_client(api_key="k").hourly([(35, -90)], T0, T0 + timedelta(hours=1)))
 
     assert route.calls.last.request.url.params["apikey"] == "k"
+
+
+@respx.mock
+def test_transient_overload_is_retried_once(monkeypatch):
+    monkeypatch.setattr("services.http.RETRY_DELAY_S", 0)
+    route = respx.get(URL).mock(
+        side_effect=[
+            httpx.Response(503, json={"error": True, "reason": "The service is overloaded"}),
+            httpx.Response(200, json=location_payload()),
+        ]
+    )
+
+    result = asyncio.run(make_client().hourly([(35, -90)], T0, T0 + timedelta(hours=1)))
+
+    assert route.call_count == 2
+    assert len(result) == 1
+
+
+@respx.mock
+def test_persistent_overload_is_reported(monkeypatch):
+    monkeypatch.setattr("services.http.RETRY_DELAY_S", 0)
+    route = respx.get(URL).respond(503, json={"error": True, "reason": "The service is overloaded"})
+
+    with pytest.raises(ProviderError, match="overloaded"):
+        asyncio.run(make_client().hourly([(35, -90)], T0, T0 + timedelta(hours=1)))
+    assert route.call_count == 2

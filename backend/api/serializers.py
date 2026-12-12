@@ -1,5 +1,3 @@
-"""Request validation. Responses are shaped in ``presenters``."""
-
 from __future__ import annotations
 
 from django.utils.dateparse import parse_datetime
@@ -7,7 +5,7 @@ from rest_framework import serializers
 
 from domain.sampling import ALLOWED_INTERVALS_MI
 
-MAX_LOAD_LBS = 80_000  # US federal gross limit; a load can't exceed it
+MAX_LOAD_LBS = 80_000
 
 
 class PointSerializer(serializers.Serializer):
@@ -17,8 +15,6 @@ class PointSerializer(serializers.Serializer):
 
 
 class AwareDateTimeField(serializers.DateTimeField):
-    """Rejects naive timestamps instead of silently assuming the server's timezone."""
-
     def to_internal_value(self, value):
         parsed = parse_datetime(value) if isinstance(value, str) else None
         if parsed is None or parsed.tzinfo is None:

@@ -1,11 +1,3 @@
-"""Grid of forecast points covering the trip corridor, for the weather heatmap.
-
-The grid is regular in latitude/longitude and keeps only points within
-``buffer_mi`` of at least one route. Spacing grows with the corridor's size so
-the point count stays under ``max_points``: every point costs one weather
-lookup, and free forecast quotas count each location separately.
-"""
-
 from __future__ import annotations
 
 import math
@@ -34,8 +26,6 @@ def _resample(path: Sequence[LatLon], every_mi: float) -> list[LatLon]:
 
 
 class _NearIndex:
-    """Answers "is this point within r miles of any route?" using a coarse grid hash."""
-
     def __init__(self, paths: Sequence[Sequence[LatLon]], radius_mi: float):
         self.r = radius_mi
         self.cell = radius_mi / MI_PER_DEG_LAT
@@ -69,7 +59,6 @@ def _grid(
     pad_lon = pad_lat / k
     dlat = spacing_mi / MI_PER_DEG_LAT
     dlon = dlat / k
-    # Anchor the lattice to whole multiples so nearby trips share points (and cache entries).
     lat = math.floor((min(lats) - pad_lat) / dlat) * dlat
     points = []
     while lat <= max(lats) + pad_lat:
@@ -92,7 +81,6 @@ def corridor_grid(
         raise ValueError("each path needs at least two points")
     index = _NearIndex(paths, buffer_mi)
     total_mi = sum(cumulative_miles(p)[-1] for p in paths)
-    # Area ≈ corridor length × width; pick spacing so area / spacing² ≈ max_points.
     spacing = max(min_spacing_mi, math.sqrt(total_mi * 2 * buffer_mi / max_points))
     while True:
         points, dlat, dlon = _grid(paths, index, spacing, buffer_mi)

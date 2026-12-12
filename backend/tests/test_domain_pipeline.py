@@ -1,5 +1,3 @@
-"""End-to-end check of the pure pipeline: sample -> assess -> summarize -> recommend."""
-
 from datetime import UTC, datetime
 
 from domain.geo import haversine_mi
@@ -26,7 +24,6 @@ def evaluate(rid, polyline, hours, weather_at, load_lbs):
 
 
 def test_heavy_load_flips_the_recommendation_to_the_calm_detour():
-    # Route A (fast) has 40 mph wind for its first 50 miles; route B (slow) is calm.
     def windy_start(cp):
         return Weather(wind_mph=40 if cp.mile <= 50 else 5, rain_in_hr=0, snow_in_hr=0)
 
@@ -41,11 +38,9 @@ def test_heavy_load_flips_the_recommendation_to_the_calm_detour():
     light_a, light = plan(20_000)
     heavy_a, heavy = plan(45_000)
 
-    # Light load: 40 mph is High, and B has no High miles, so B still wins on High miles.
     assert light_a.risk.miles(RiskLevel.HIGH) > 0
     assert light.recommended_id == "B"
     assert light.reason.startswith("Fewest High miles")
-    # Heavy load: the load rule upgrades the same wind to Severe.
     assert heavy_a.risk.miles(RiskLevel.SEVERE) > 0
     assert heavy.recommended_id == "B"
     assert heavy.reason.startswith("Fewest Severe miles")

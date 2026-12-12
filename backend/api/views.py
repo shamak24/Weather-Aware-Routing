@@ -1,5 +1,3 @@
-"""HTTP endpoints. Views only validate input, call services and shape output."""
-
 from __future__ import annotations
 
 import json
@@ -33,7 +31,6 @@ def _error(status: int, detail: str, **extra) -> JsonResponse:
 
 
 def _provider_error(exc: ProviderError) -> JsonResponse:
-    """Map provider failures to responses the UI can explain to a driver."""
     if isinstance(exc, ProviderNotConfigured):
         log.error("Provider not configured: %s", exc)
         return _error(503, f"{exc.provider} is not configured on the server.")
@@ -127,7 +124,6 @@ async def heatmap(request: HttpRequest) -> JsonResponse:
 
 
 def spa_index(request: HttpRequest) -> HttpResponse:
-    """Serve the built React app's index.html (production single-service deploy)."""
     try:
         return HttpResponse(render_to_string("index.html", request=request))
     except TemplateDoesNotExist:

@@ -2,8 +2,9 @@ import { memo, useEffect, useRef } from 'react'
 
 import type { Checkpoint, Route, TripPlan } from '../api/types'
 import { formatDayTime, formatDuration, formatMiles, formatTime } from '../lib/format'
-import { RISK_HEX, RISK_LABEL, RISK_LEVELS } from '../lib/risk'
-import { RiskChip } from './RiskChip'
+import { RISK_FILL, RISK_LABEL, RISK_LEVELS } from '../lib/risk'
+import { AlertIcon, ClockIcon, SparkIcon } from './Icons'
+import { RiskChip, RiskDot } from './RiskChip'
 
 interface Props {
   plan: TripPlan
@@ -14,7 +15,6 @@ interface Props {
   onCheckpoint: (index: number) => void
 }
 
-// Memoised: the slider re-renders App many times a second; results must not re-render with it.
 export const RouteResults = memo(function RouteResults({
   plan,
   selectedId,
@@ -25,40 +25,60 @@ export const RouteResults = memo(function RouteResults({
 }: Props) {
   const rec = plan.recommendation
   const byRank = [...plan.routes].sort((a, b) => a.rank - b.rank)
+  const best = plan.routes.find((r) => r.id === rec.route_id)
+  const selected = plan.routes.find((r) => r.id === selectedId)
 
   return (
-    <section aria-label="Route options" className="space-y-3">
+    <section aria-label="Route options" className="space-y-4">
       {rec.all_routes_blocked ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-purple-200 bg-purple-50 p-3 text-sm text-purple-900"
-        >
-          <p className="font-semibold">No safe route for this departure</p>
-          <p className="mt-0.5">{rec.reason}</p>
+        <div role="alert" className="flex gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+          <AlertIcon className="mt-0.5 size-5 shrink-0 text-red-600" />
+          <div className="text-sm">
+            <p className="font-semibold text-red-900">No route is safe for this departure</p>
+            <p className="mt-1 leading-relaxed text-red-700">{rec.reason}</p>
+          </div>
         </div>
       ) : (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
-          <p className="font-semibold">Recommended: {plan.routes.find((r) => r.id === rec.route_id)?.name}</p>
-          <p className="mt-0.5">{rec.reason}</p>
+        <div className="flex gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-on-brand">
+            <SparkIcon className="size-4" />
+          </span>
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold text-fg">
+              Take {best?.name}
+              {best && (
+                <span className="font-normal text-fg-muted">
+                  {' '}
+                  · {formatDuration(best.duration_s)}, {formatMiles(best.distance_mi)}
+                </span>
+              )}
+            </p>
+            <p className="mt-0.5 leading-relaxed text-fg-3">{rec.reason}</p>
+          </div>
         </div>
       )}
 
-      <ul className="space-y-2">
-        {byRank.map((route) => (
-          <li key={route.id}>
-            <RouteCard
-              route={route}
-              recommended={route.id === rec.route_id}
-              selected={route.id === selectedId}
-              onSelect={() => onSelect(route.id)}
-              onHover={(on) => onHover(on ? route.id : null)}
-            />
-            {route.id === selectedId && (
-              <CheckpointList route={route} active={activeCheckpoint} onPick={onCheckpoint} />
-            )}
-          </li>
-        ))}
-      </ul>
+      <div>
+        <div className="mb-2.5 flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold text-fg">Route options</h2>
+          <span className="text-xs text-fg-muted">Ranked by safety, then time</span>
+        </div>
+        <ul className="space-y-2.5">
+          {byRank.map((route) => (
+            <li key={route.id}>
+              <RouteCard
+                route={route}
+                recommended={route.id === rec.route_id}
+                selected={route.id === selectedId}
+                onSelect={() => onSelect(route.id)}
+                onHover={(on) => onHover(on ? route.id : null)}
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {selected && <CheckpointTable route={selected} active={activeCheckpoint} onPick={onCheckpoint} />}
     </section>
   )
 })
@@ -71,24 +91,24 @@ function RiskBar({ route }: { route: Route }) {
     .join(', ')
   return (
     <div
-      className="flex h-2 overflow-hidden rounded-full bg-slate-100"
+      className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted"
       role="img"
       aria-label={`Miles by risk: ${label}`}
     >
       {RISK_LEVELS.map((k) =>
         miles[k] > 0 ? (
-          <div key={k} style={{ width: `${(miles[k] / total) * 100}%`, background: RISK_HEX[k] }} />
+          <div key={k} style={{ width: `${(miles[k] / total) * 100}%`, background: RISK_FILL[k] }} />
         ) : null,
       )}
     </div>
   )
 }
 
-function Stat({ label, value, emphasis }: { label: string; value: string; emphasis?: boolean }) {
+function Stat({ label, value, alert }: { label: string; value: string; alert?: boolean }) {
   return (
     <div>
-      <dt className="text-[11px] text-slate-500">{label}</dt>
-      <dd className={`text-sm tabular-nums ${emphasis ? 'font-semibold text-red-700' : 'text-slate-800'}`}>
+      <dt className="text-xs text-fg-muted">{label}</dt>
+      <dd className={`mt-0.5 text-sm font-medium tabular-nums ${alert ? 'text-red-600' : 'text-fg'}`}>
         {value}
       </dd>
     </div>
@@ -114,19 +134,23 @@ function RouteCard({ route, recommended, selected, onSelect, onHover }: CardProp
       onFocus={() => onHover(true)}
       onBlur={() => onHover(false)}
       aria-pressed={selected}
-      className={`w-full rounded-xl border p-3 text-left transition ${
+      className={`w-full rounded-xl border bg-surface p-4 text-left transition focus-visible:outline-none ${
         selected
-          ? 'border-slate-900 bg-white shadow-md ring-1 ring-slate-900'
-          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
+          ? 'border-brand-500 shadow-[0_0_0_4px_var(--color-brand-100)]'
+          : 'border-line shadow-[var(--shadow-card)] hover:border-line-strong focus-visible:border-brand-500'
       }`}
     >
-      <div className="flex items-center gap-2">
-        <span className="flex size-6 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
+      <div className="flex items-center gap-2.5">
+        <span
+          className={`flex size-7 items-center justify-center rounded-lg text-xs font-semibold ${
+            selected ? 'bg-brand-500 text-on-brand' : 'bg-muted text-fg-2'
+          }`}
+        >
           {route.id}
         </span>
-        <span className="font-medium">{route.name}</span>
+        <span className="text-sm font-semibold text-fg">{route.name}</span>
         {recommended && (
-          <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-medium text-white">
+          <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 ring-1 ring-brand-200 ring-inset">
             Recommended
           </span>
         )}
@@ -134,23 +158,33 @@ function RouteCard({ route, recommended, selected, onSelect, onHover }: CardProp
           <RiskChip level={route.summary.max_level} small />
         </span>
       </div>
-      <div className="mt-2 flex items-baseline gap-2 text-sm">
-        <span className="font-semibold tabular-nums">{formatDuration(route.duration_s)}</span>
-        <span className="text-slate-500">· {formatMiles(route.distance_mi)}</span>
-        <span className="ml-auto text-xs text-slate-500">Arrive {formatDayTime(route.arrival)}</span>
+
+      <div className="mt-3 flex items-baseline gap-2">
+        <span className="text-xl font-semibold tracking-tight text-fg tabular-nums">
+          {formatDuration(route.duration_s)}
+        </span>
+        <span className="text-sm text-fg-muted tabular-nums">{formatMiles(route.distance_mi)}</span>
+        <span className="ml-auto flex items-center gap-1 text-xs text-fg-muted">
+          <ClockIcon className="size-3.5" />
+          Arrives {formatDayTime(route.arrival)}
+        </span>
       </div>
-      <div className="mt-2">
+
+      <div className="mt-3">
         <RiskBar route={route} />
       </div>
-      <dl className="mt-2 grid grid-cols-4 gap-2">
-        <Stat label="No Travel" value={formatMiles(m.no_travel)} emphasis={m.no_travel > 0} />
-        <Stat label="Severe" value={formatMiles(m.severe)} emphasis={m.severe > 0} />
+
+      <dl className="mt-3 grid grid-cols-4 gap-3 border-t border-line-soft pt-3">
+        <Stat label="No travel" value={formatMiles(m.no_travel)} alert={m.no_travel > 0} />
+        <Stat label="Severe" value={formatMiles(m.severe)} alert={m.severe > 0} />
         <Stat label="High" value={formatMiles(m.high)} />
-        <Stat label="Avg risk" value={`${route.summary.avg_risk.toFixed(2)} / 4`} />
+        <Stat label="Avg risk" value={`${route.summary.avg_risk.toFixed(2)}/4`} />
       </dl>
     </button>
   )
 }
+
+const COLS = 'grid grid-cols-[3rem_4.75rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem] gap-2'
 
 function CheckpointRow({ cp, active, onPick }: { cp: Checkpoint; active: boolean; onPick: () => void }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -163,21 +197,26 @@ function CheckpointRow({ cp, active, onPick }: { cp: Checkpoint; active: boolean
       ref={ref}
       type="button"
       onClick={onPick}
-      className={`grid w-full grid-cols-[3.5rem_4.5rem_1fr_auto] items-center gap-2 px-3 py-1.5 text-left text-xs transition ${
-        active ? 'bg-sky-50' : 'hover:bg-slate-50'
+      className={`${COLS} w-full items-center px-4 py-2 text-left text-[13px] tabular-nums transition ${
+        active ? 'bg-brand-50' : 'hover:bg-subtle'
       }`}
     >
-      <span className="tabular-nums text-slate-500">{formatMiles(cp.mile)}</span>
-      <span className="tabular-nums">{formatTime(cp.eta)}</span>
-      <span className="truncate text-slate-600 tabular-nums">
-        {Math.round(w.wind_mph)} mph · {w.rain_in_hr.toFixed(2)}″ rain · {w.snow_in_hr.toFixed(1)}″ snow
+      <span className="text-fg-muted">{Math.round(cp.mile)}</span>
+      <span className="text-fg">{formatTime(cp.eta)}</span>
+      <span className="text-fg-2">{Math.round(w.wind_mph)}</span>
+      <span className="text-fg-2">{w.rain_in_hr.toFixed(2)}</span>
+      <span className="text-fg-2">{w.snow_in_hr.toFixed(1)}</span>
+      <span className="flex items-center gap-1.5">
+        <RiskDot level={cp.level} />
+        <span className={cp.level === 'low' ? 'text-fg-muted' : 'font-medium text-fg'}>
+          {RISK_LABEL[cp.level]}
+        </span>
       </span>
-      <RiskChip level={cp.level} small />
     </button>
   )
 }
 
-function CheckpointList({
+function CheckpointTable({
   route,
   active,
   onPick,
@@ -187,14 +226,22 @@ function CheckpointList({
   onPick: (i: number) => void
 }) {
   return (
-    <div className="mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <div className="grid grid-cols-[3.5rem_4.5rem_1fr_auto] gap-2 border-b border-slate-100 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500">
+    <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-card)]">
+      <div className="flex items-baseline justify-between px-4 pt-3.5 pb-2.5">
+        <h3 className="text-sm font-semibold text-fg">Checkpoints · {route.name}</h3>
+        <span className="text-xs text-fg-muted">Wind mph · rain, snow in/hr</span>
+      </div>
+      <div
+        className={`${COLS} border-y border-line-soft bg-subtle px-4 py-2 text-[11px] font-medium whitespace-nowrap text-fg-muted`}
+      >
         <span>Mile</span>
         <span>ETA</span>
-        <span>Wind · rain · snow (per hr)</span>
+        <span>Wind</span>
+        <span>Rain</span>
+        <span>Snow</span>
         <span>Risk</span>
       </div>
-      <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+      <div className="thin-scroll max-h-80 divide-y divide-line-soft overflow-y-auto">
         {route.checkpoints.map((cp, i) => (
           <CheckpointRow key={i} cp={cp} active={active === i} onPick={() => onPick(i)} />
         ))}

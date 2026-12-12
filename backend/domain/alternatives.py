@@ -1,11 +1,3 @@
-"""Geometry for producing extra route options when the routing API returns too few.
-
-Routing APIs often return fewer alternatives than asked for (common on short
-trips or where one highway dominates). We then route through a *via point*
-pushed sideways from the midpoint of the trip, and discard any result that
-mostly follows a route we already have.
-"""
-
 from __future__ import annotations
 
 import math
@@ -15,8 +7,36 @@ from .geo import cumulative_miles, haversine_mi
 from .sampling import position_at_mile
 from .types import LatLon
 
-# Sideways offsets as a fraction of the straight-line trip length (+ left, − right).
+Box = tuple[LatLon, LatLon]
+
+AVOID_AT = (0.3, 0.5, 0.7)
+MI_PER_DEG_LAT = 69.0
+
 DEFAULT_OFFSETS = (0.15, -0.15, 0.3, -0.3)
+
+
+def avoid_boxes(
+    routes: Sequence[Sequence[LatLon]],
+    origin: LatLon,
+    destination: LatLon,
+    half_size_mi: float,
+    at: Sequence[float] = AVOID_AT,
+) -> list[Box]:
+    boxes: list[Box] = []
+    for route in routes:
+        cum = cumulative_miles(route)
+        for f in at:
+            lat, lon = position_at_mile(route, cum, cum[-1] * f)
+            clearance = min(haversine_mi((lat, lon), origin), haversine_mi((lat, lon), destination))
+            half = min(half_size_mi, clearance * 0.5)
+            if half < 1.0:
+                continue
+            dlat = half / MI_PER_DEG_LAT
+            dlon = dlat / max(math.cos(math.radians(lat)), 0.2)
+            boxes.append(((lat - dlat, lon - dlon), (lat + dlat, lon + dlon)))
+    return boxes
+
+
 OVERLAP_TOLERANCE_MI = 1.0
 DUPLICATE_OVERLAP = 0.85
 _SAMPLE_EVERY_MI = 2.0
@@ -26,16 +46,14 @@ _CELL_DEG = 0.02
 def via_points(
     origin: LatLon, destination: LatLon, offsets: Sequence[float] = DEFAULT_OFFSETS
 ) -> list[LatLon]:
-    """Points perpendicular to the origin→destination line, through its midpoint."""
     mid_lat = (origin[0] + destination[0]) / 2
     mid_lon = (origin[1] + destination[1]) / 2
-    k = math.cos(math.radians(mid_lat))  # local equirectangular scale for longitude
+    k = math.cos(math.radians(mid_lat))
     dx = (destination[1] - origin[1]) * k
     dy = destination[0] - origin[0]
     length = math.hypot(dx, dy)
     if length == 0:
         return []
-    # Unit normal (rotated 90° left) in projected space.
     nx, ny = -dy / length, dx / length
     return [(mid_lat + ny * length * f, mid_lon + nx * length * f / k) for f in offsets]
 
@@ -56,12 +74,10 @@ def overlap_fraction(
     existing: Sequence[LatLon],
     tolerance_mi: float = OVERLAP_TOLERANCE_MI,
 ) -> float:
-    """Share of ``candidate`` (by distance) that lies within ``tolerance_mi`` of ``existing``."""
     grid: dict[tuple[int, int], list[LatLon]] = {}
     for p in _resample(existing, tolerance_mi / 2):
         grid.setdefault(_cell(p), []).append(p)
 
-    # How many grid cells the tolerance can span, in each axis.
     reach_lat = math.ceil(tolerance_mi / 69.0 / _CELL_DEG)
     samples = _resample(candidate, _SAMPLE_EVERY_MI)
     near = 0

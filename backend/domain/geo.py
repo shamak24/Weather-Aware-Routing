@@ -1,5 +1,3 @@
-"""Small geodesy helpers. Accurate to well under 0.5% for road-scale distances."""
-
 from __future__ import annotations
 
 import math
@@ -11,7 +9,6 @@ EARTH_RADIUS_MI = 3958.7613
 
 
 def haversine_mi(a: LatLon, b: LatLon) -> float:
-    """Great-circle distance in miles between two (lat, lon) points."""
     lat1, lon1 = map(math.radians, a)
     lat2, lon2 = map(math.radians, b)
     dlat = lat2 - lat1
@@ -21,7 +18,6 @@ def haversine_mi(a: LatLon, b: LatLon) -> float:
 
 
 def cumulative_miles(polyline: Sequence[LatLon]) -> list[float]:
-    """Distance from the start of the polyline to each of its vertices."""
     totals = [0.0]
     for prev, cur in zip(polyline, polyline[1:], strict=False):
         totals.append(totals[-1] + haversine_mi(prev, cur))
@@ -29,22 +25,24 @@ def cumulative_miles(polyline: Sequence[LatLon]) -> list[float]:
 
 
 def lerp_point(a: LatLon, b: LatLon, t: float) -> LatLon:
-    """Linear interpolation between two nearby points (fine for road segments)."""
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
 
 
-def _offset_sq(p: LatLon, a: LatLon, b: LatLon) -> float:
-    """Squared distance (in degrees²) from p to segment ab; small-area planar approximation."""
-    ax, ay, bx, by, px, py = a[1], a[0], b[1], b[0], p[1], p[0]
-    dx, dy = bx - ax, by - ay
-    if dx == 0 and dy == 0:
-        return (px - ax) ** 2 + (py - ay) ** 2
-    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
-    return (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2
+def _radial_thin(polyline: Sequence[LatLon], tolerance_deg: float) -> list[LatLon]:
+    tol_sq = tolerance_deg**2
+    kept = [polyline[0]]
+    for p in polyline[1:-1]:
+        last = kept[-1]
+        if (p[0] - last[0]) ** 2 + (p[1] - last[1]) ** 2 > tol_sq:
+            kept.append(p)
+    kept.append(polyline[-1])
+    return kept
 
 
 def simplify(polyline: Sequence[LatLon], tolerance_deg: float) -> list[LatLon]:
-    """Ramer–Douglas–Peucker simplification for display (iterative, keeps endpoints)."""
+    if len(polyline) < 3:
+        return list(polyline)
+    polyline = _radial_thin(polyline, tolerance_deg)
     n = len(polyline)
     if n < 3:
         return list(polyline)
@@ -54,9 +52,20 @@ def simplify(polyline: Sequence[LatLon], tolerance_deg: float) -> list[LatLon]:
     stack = [(0, n - 1)]
     while stack:
         lo, hi = stack.pop()
+        ay, ax = polyline[lo]
+        by, bx = polyline[hi]
+        dx, dy = bx - ax, by - ay
+        seg_sq = dx * dx + dy * dy
         best, best_i = -1.0, -1
         for i in range(lo + 1, hi):
-            d = _offset_sq(polyline[i], polyline[lo], polyline[hi])
+            py, px = polyline[i]
+            ex, ey = px - ax, py - ay
+            if seg_sq:
+                t = (ex * dx + ey * dy) / seg_sq
+                t = 0.0 if t < 0 else 1.0 if t > 1 else t
+                ex -= t * dx
+                ey -= t * dy
+            d = ex * ex + ey * ey
             if d > best:
                 best, best_i = d, i
         if best > tol_sq:

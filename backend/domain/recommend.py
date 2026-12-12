@@ -1,21 +1,3 @@
-"""Rank route options and explain the pick.
-
-Routes are compared lexicographically:
-
-0. Fewest No Travel miles (not in the brief's list, but a route that crosses
-   No Travel conditions must never beat one that doesn't)
-1. Fewest Severe miles
-2. Fewest High miles
-3. Lowest average risk
-4. Shortest travel time
-
-Values are rounded before comparing (0.1 mi, 0.01 risk, 1 min) so float noise
-never decides between two routes that are effectively tied.
-
-If every route crosses No Travel conditions, nothing is recommended; the
-ranking still lists the least-exposed route first.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -96,7 +78,7 @@ def recommend(routes: Sequence[RouteOption]) -> Recommendation:
     if not routes:
         raise ValueError("at least one route is required")
 
-    ranked = sorted(routes, key=sort_key)  # stable: ties keep provider order
+    ranked = sorted(routes, key=sort_key)
     best = ranked[0]
     ranking = [r.id for r in ranked]
     no_travel_mi = best.risk.miles(RiskLevel.NO_TRAVEL)

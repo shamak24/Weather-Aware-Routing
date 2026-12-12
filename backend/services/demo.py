@@ -1,17 +1,10 @@
-"""Offline stand-ins for TomTom and Open-Meteo, enabled with DEMO_PROVIDERS=true.
-
-For local development and demos when API keys or quotas are unavailable. The
-data is synthetic: three curved routes between any two points, and a few storm
-cells drifting east across North America with strong wind at their core, snow
-north of 40°N and rain to the south. Never used unless explicitly enabled.
-"""
-
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
+from domain.alternatives import Box
 from domain.geo import cumulative_miles, haversine_mi
 from domain.types import LatLon
 
@@ -57,7 +50,6 @@ class DemoGeocoder:
 
 
 def _curve(a: LatLon, b: LatLon, bulge: float, step_mi: float = 1.0) -> list[LatLon]:
-    """Dense arc from a to b, pushed sideways by ``bulge`` × straight-line length."""
     dist = haversine_mi(a, b)
     n = max(2, int(dist / step_mi))
     k = math.cos(math.radians((a[0] + b[0]) / 2))
@@ -68,7 +60,6 @@ def _curve(a: LatLon, b: LatLon, bulge: float, step_mi: float = 1.0) -> list[Lat
     for i in range(n + 1):
         t = i / n
         off = math.sin(math.pi * t) * bulge * length
-        # Gentle wiggle so routes don't look like perfect arcs.
         off += math.sin(t * math.pi * 7) * 0.004 * length
         points.append((a[0] + dy * t + ny * off, a[1] + (dx * t + nx * off) / k))
     return points
@@ -77,7 +68,6 @@ def _curve(a: LatLon, b: LatLon, bulge: float, step_mi: float = 1.0) -> list[Lat
 def _route(path: list[LatLon]) -> ProviderRoute:
     cum = cumulative_miles(path)
     total = cum[-1]
-    # Slower (35 mph) for the first and last 8% of the trip (metro areas), 58 mph otherwise.
     metro = min(total * 0.08, 25)
     elapsed = [0.0]
     for i in range(1, len(path)):
@@ -87,7 +77,7 @@ def _route(path: list[LatLon]) -> ProviderRoute:
     anchors = [(i, elapsed[i]) for i in range(10, len(path) - 1, 10)]
     return ProviderRoute(
         polyline=path,
-        distance_m=total * 1.04 * METERS_PER_MILE,  # roads are a little longer than the line
+        distance_m=total * 1.04 * METERS_PER_MILE,
         duration_s=elapsed[-1],
         traffic_delay_s=0,
         time_anchors=anchors,
@@ -104,7 +94,11 @@ class DemoRouter:
         vehicle_weight_lbs: float,
         depart_at: datetime | None = None,
         max_alternatives: int = 0,
+        avoid_boxes: Sequence[Box] = (),
     ) -> list[ProviderRoute]:
+        if len(waypoints) == 2 and avoid_boxes:
+            a, b = waypoints
+            return [_route(_curve(a, b, -0.22 if len(avoid_boxes) % 2 else 0.25))]
         if len(waypoints) == 2:
             a, b = waypoints
             return [_route(_curve(a, b, bulge)) for bulge in self.BULGES[: max_alternatives + 1]]
@@ -114,23 +108,21 @@ class DemoRouter:
         return [_route(path)]
 
 
-# (start lat, start lon, start hour offset from today 00:00 UTC, radius mi, intensity)
 STORMS = (
     (41.0, -108.0, 0, 160, 1.0),
     (36.5, -101.0, 10, 130, 0.8),
     (44.5, -98.0, 20, 180, 1.1),
     (33.0, -97.0, 30, 120, 0.9),
 )
-STORM_SPEED_MPH = 22  # eastward drift
+STORM_SPEED_MPH = 22
 
 
 def demo_weather(lat: float, lon: float, when: datetime) -> tuple[float, float, float, float]:
-    """(wind mph, gust mph, rain in/hr, snow in/hr) at a place and time."""
     day0 = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     hours = (when - day0).total_seconds() / 3600
     wind, rain, snow = 8.0, 0.0, 0.0
     for s_lat, s_lon, s_start, radius, power in STORMS:
-        age = (hours - s_start) % 60  # storms recur every 60 h so the demo never runs dry
+        age = (hours - s_start) % 60
         drift_deg = age * STORM_SPEED_MPH / (69.0 * math.cos(math.radians(s_lat)))
         d = haversine_mi((lat, lon), (s_lat, s_lon + drift_deg))
         strength = power * math.exp(-((d / radius) ** 2)) * min(1.0, age / 6)
@@ -154,7 +146,6 @@ class DemoWeather:
             t += timedelta(hours=1)
         out = []
         for lat, lon in points:
-            # Precipitation is a preceding-hour total, like Open-Meteo: sample mid-hour.
             rows = [demo_weather(lat, lon, t) for t in times]
             precip = [demo_weather(lat, lon, t - timedelta(minutes=30)) for t in times]
             out.append(

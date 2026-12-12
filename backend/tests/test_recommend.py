@@ -57,7 +57,6 @@ def test_travel_time_is_last_tiebreaker():
 
 
 def test_float_noise_does_not_decide():
-    # 0.04 mi of Severe difference rounds away; the much shorter route should win.
     result = recommend([route("A", severe=25.01, hours=12), route("B", severe=25.04, hours=9)])
 
     assert result.recommended_id == "B"

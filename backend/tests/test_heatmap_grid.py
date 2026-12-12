@@ -16,7 +16,6 @@ def test_grid_covers_the_corridor_only():
     assert 0 < len(grid.points) <= 350
     for p in grid.points:
         assert min(haversine_mi(p, q) for q in path) <= 30.5
-    # Something both north and south of the road.
     assert any(p[0] > 40.2 for p in grid.points)
     assert any(p[0] < 39.8 for p in grid.points)
 

@@ -1,17 +1,3 @@
-"""Open-Meteo adapter: hourly forecasts for many points in few requests.
-
-* Points are snapped to a 0.05° grid (≈3.5 mi, finer than the forecast models
-  themselves), so nearby checkpoints, the three overlapping routes and repeat
-  queries share one forecast and one cache entry.
-* Uncached points are fetched in batches; Open-Meteo accepts comma-separated
-  coordinate lists and returns one series per point, in order.
-* Precipitation values are totals for the *preceding* hour. They are treated
-  as rates centred half an hour before their timestamp, so interpolating at a
-  checkpoint's ETA uses the hour the truck is actually driving through.
-
-Docs: https://open-meteo.com/en/docs
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -58,7 +44,6 @@ def ceil_hour(when: datetime) -> datetime:
 
 
 def _interp(times: list[int], values: Values, x: float) -> float | None:
-    """Linear interpolation that tolerates missing (None) neighbours."""
     if len(times) < 2 or x < times[0] or x > times[-1]:
         raise WeatherUnavailable(PROVIDER, "requested time is outside the forecast window")
     i = min(bisect.bisect_right(times, x) - 1, len(times) - 2)
@@ -71,18 +56,16 @@ def _interp(times: list[int], values: Values, x: float) -> float | None:
 
 @dataclass(frozen=True, slots=True)
 class HourlySeries:
-    times: list[int]  # unix seconds, hourly, UTC
+    times: list[int]
     wind_mph: Values
     gust_mph: Values
-    rain_in: Values  # rain + showers, preceding-hour totals
-    snow_in: Values  # snowfall, preceding-hour totals
+    rain_in: Values
+    snow_in: Values
 
     def at(self, when: datetime) -> Weather:
-        """Conditions at ``when``, interpolated between hourly values."""
         x = when.timestamp()
-        wind = _interp(self.times, self.wind_mph, x)  # also validates the window
+        wind = _interp(self.times, self.wind_mph, x)
         precip_times = [t - PRECIP_SHIFT_S for t in self.times]
-        # Clamp so the first/last half hour of the window still resolves.
         px = min(max(x, precip_times[0]), precip_times[-1])
         rain = _interp(precip_times, self.rain_in, px)
         snow = _interp(precip_times, self.snow_in, px)
@@ -147,7 +130,6 @@ class OpenMeteoClient:
     async def hourly(
         self, points: Sequence[LatLon], start: datetime, end: datetime
     ) -> list[HourlySeries]:
-        """Hourly series covering [start, end] for each point, aligned with ``points``."""
         if start.tzinfo is None or end.tzinfo is None:
             raise ValueError("start and end must be timezone-aware")
         start_h, end_h = floor_hour(start), ceil_hour(end)

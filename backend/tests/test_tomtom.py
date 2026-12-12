@@ -46,7 +46,7 @@ def test_parse_route_merges_legs_and_collects_time_anchors():
         instructions=[
             {"pointIndex": 0, "travelTimeInSeconds": 0},
             {"pointIndex": 1, "travelTimeInSeconds": 400},
-            {"pointIndex": 4, "travelTimeInSeconds": 3600},  # end: implied, dropped
+            {"pointIndex": 4, "travelTimeInSeconds": 3600},
         ],
     )
 
@@ -56,7 +56,6 @@ def test_parse_route_merges_legs_and_collects_time_anchors():
     assert route.distance_m == 100_000
     assert route.duration_s == 3600
     assert route.traffic_delay_s == 120
-    # Instruction at index 1 plus the boundary between legs (index 2 = end of leg 1).
     assert route.time_anchors == [(1, 400), (2, 1000)]
 
 
@@ -147,7 +146,7 @@ def test_search_encodes_query_and_parses_places():
                     "address": {"freeformAddress": "Denver, CO"},
                     "position": {"lat": 39.74, "lon": -104.99},
                 },
-                {"address": {}, "position": {"lat": 0, "lon": 0}},  # malformed: skipped
+                {"address": {}, "position": {"lat": 0, "lon": 0}},
             ]
         }
     )
@@ -160,3 +159,27 @@ def test_search_encodes_query_and_parses_places():
 
 def test_blank_search_makes_no_request():
     assert run(client().search("   ")) == []
+
+
+@respx.mock
+def test_search_is_not_limited_to_any_country():
+    rt = respx.get(url__startswith="https://api.tomtom.com/search/2/search/").respond(
+        json={"results": []}
+    )
+
+    run(client().search("Patna"))
+
+    assert "countrySet" not in rt.calls.last.request.url.params
+
+
+@respx.mock
+def test_search_drops_duplicate_places():
+    same = {
+        "address": {"freeformAddress": "New Delhi, Delhi"},
+        "position": {"lat": 28.6324, "lon": 77.2188},
+    }
+    respx.get(url__startswith="https://api.tomtom.com/search/2/search/").respond(
+        json={"results": [same, same]}
+    )
+
+    assert len(run(client().search("New Delhi"))) == 1

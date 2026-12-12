@@ -1,8 +1,3 @@
-"""Shape domain results into JSON for the frontend.
-
-Coordinates go out as [lon, lat] (GeoJSON / deck.gl order).
-"""
-
 from __future__ import annotations
 
 from domain.geo import cumulative_miles, simplify
@@ -12,7 +7,6 @@ from services.heatmap import Heatmap
 from services.tomtom import Place
 from services.trip_planner import PlannedCheckpoint, PlannedRoute, TripPlan
 
-# ~30 m: invisible at map zoom levels, removes most of a dense route's vertices.
 DISPLAY_TOLERANCE_DEG = 0.0003
 
 
@@ -45,19 +39,18 @@ def _checkpoint(cp: PlannedCheckpoint) -> dict:
 
 
 def _segments(route: PlannedRoute) -> list[dict]:
-    """Route split at checkpoints; each stretch carries the level used for scoring."""
-    cum = cumulative_miles(route.polyline)
+    line = simplify(route.polyline, DISPLAY_TOLERANCE_DEG)
+    cum = cumulative_miles(line)
     scale = route.distance_mi / cum[-1] if cum[-1] > 0 else 1.0
     segments = []
     for a, b in zip(route.checkpoints, route.checkpoints[1:], strict=False):
         start, end = a.position.mile, b.position.mile
-        path = sub_path(route.polyline, cum, start / scale, end / scale)
         segments.append(
             {
                 "from_mile": round(start, 2),
                 "to_mile": round(end, 2),
                 "level": max(a.assessment.level, b.assessment.level).key,
-                "path": _lonlat(simplify(path, DISPLAY_TOLERANCE_DEG)),
+                "path": _lonlat(sub_path(line, cum, start / scale, end / scale)),
             }
         )
     return segments
