@@ -2,7 +2,7 @@
 
 React + Django app that compares 3 truck routes by forecast weather risk at the truck's ETA along each route, applies load-weight rules, and recommends the safest route. Results are shown on a map with a 0–48 h corridor weather heatmap.
 
-> Status: feature-complete locally (routes, weather, risk, recommendation, map, heatmap). Not yet deployed.
+> Status: feature-complete deployed (routes, weather, risk, recommendation, map, heatmap).
 
 ## How it works
 
