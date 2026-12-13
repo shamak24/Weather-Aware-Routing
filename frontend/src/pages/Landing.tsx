@@ -79,7 +79,16 @@ const RULES = [
   { factor: 'Snow', unit: 'in/hr', bands: ['< 0.5', '0.5–1.0', '1.0–2.0', '2.0–3.0', '> 3.0'] },
 ] as const
 
-const STACK = ['React', 'TypeScript', 'Django', 'TomTom', 'Open-Meteo', 'MapLibre', 'deck.gl'] as const
+const STACK = [
+  'React',
+  'TypeScript',
+  'Django',
+  'TomTom',
+  'Open-Meteo',
+  'MET Norway',
+  'MapLibre',
+  'deck.gl',
+] as const
 
 function Nav() {
   const { theme, setAppearance, setAccent } = useTheme()
@@ -472,7 +481,9 @@ export function Landing() {
             <TruckIcon className="size-4 text-brand-500" />
             Weather-Aware Routing
           </span>
-          <span>Routing by TomTom · Forecasts by Open-Meteo · Map data © OpenStreetMap, CARTO</span>
+          <span>
+            Routing by TomTom · Forecasts by Open-Meteo and MET Norway · Map data © OpenStreetMap, CARTO
+          </span>
         </div>
       </footer>
     </div>

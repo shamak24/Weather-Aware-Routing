@@ -20,3 +20,5 @@ services:
         sync: false
       - key: OPEN_METEO_API_KEY
         sync: false
+      - key: MET_NORWAY_USER_AGENT
+        sync: false

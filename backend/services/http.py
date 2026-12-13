@@ -35,15 +35,16 @@ async def get_json(
     params: dict,
     json_body: dict | None = None,
     *,
+    headers: dict | None = None,
     retries: int = 1,
 ) -> tuple[int, object]:
     for attempt in range(retries + 1):
         last = attempt == retries
         try:
             if json_body is None:
-                response = await client.get(url, params=params)
+                response = await client.get(url, params=params, headers=headers)
             else:
-                response = await client.post(url, params=params, json=json_body)
+                response = await client.post(url, params=params, json=json_body, headers=headers)
         except httpx.TimeoutException as exc:
             if last:
                 raise ProviderError(provider, "request timed out") from exc

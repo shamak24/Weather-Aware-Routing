@@ -74,7 +74,7 @@ def _grid(
 def corridor_grid(
     paths: Sequence[Sequence[LatLon]],
     buffer_mi: float = 30.0,
-    max_points: int = 350,
+    max_points: int = 120,
     min_spacing_mi: float = 6.0,
 ) -> CorridorGrid:
     if not paths or any(len(p) < 2 for p in paths):

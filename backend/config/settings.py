@@ -90,6 +90,7 @@ OPEN_METEO_BASE_URL = os.getenv(
     if OPEN_METEO_API_KEY
     else "https://api.open-meteo.com/v1/forecast",
 )
+MET_NORWAY_USER_AGENT = os.getenv("MET_NORWAY_USER_AGENT", "weather-aware-routing/1.0")
 TRUCK_TARE_LBS = int(os.getenv("TRUCK_TARE_LBS", "35000"))
 DEMO_PROVIDERS = os.getenv("DEMO_PROVIDERS", "false").lower() == "true"
 PROVIDER_TIMEOUT_S = float(os.getenv("PROVIDER_TIMEOUT_S", "15"))
